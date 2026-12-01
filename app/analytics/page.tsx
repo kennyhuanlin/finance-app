@@ -6,6 +6,7 @@ import { useCategories } from "../categories-context";
 import { getRecurringRules, getTransactions } from "../lib/googleSheets";
 import { amortizePeriodicTransactions, type AmortizableRule } from "../lib/amortization";
 import { useExpenseView } from "../lib/useExpenseView";
+import { formatFinanceMoney, normalizeFinanceCurrency, sumAmountsByCurrency, type FinanceCurrency } from "../lib/transactions";
 import { ExpenseViewToggle } from "../ui/expense-view-toggle";
 
 const periods = ["本月", "上月", "本季", "今年", "累積餘額"] as const;
@@ -17,6 +18,7 @@ type Transaction = {
   category: string;
   categoryId?: string;
   amount: number;
+  currency?: FinanceCurrency;
   note: string;
   sourceType?: string;
   recurringId?: string | null;
@@ -311,6 +313,7 @@ function normalizeTransaction(
         ? undefined
         : String(transaction.categoryId),
     amount: Number(transaction.amount ?? 0),
+    currency: normalizeFinanceCurrency(transaction.currency),
     note: String(transaction.note ?? ""),
     sourceType:
       transaction.sourceType === undefined
@@ -604,10 +607,16 @@ export default function AnalyticsPage() {
     expenseView === "amortized" && periodicRules && !isCumulative
       ? amortizePeriodicTransactions(transactions, periodicRules, toDateKey(new Date()))
       : transactions;
-  const filteredTransactions = filterTransactionsByPeriod(
+  const periodTransactions = filterTransactionsByPeriod(
     statsTransactions,
     activePeriod,
   );
+  const filteredTransactions = periodTransactions.filter((row) => normalizeFinanceCurrency(row.currency) === "TWD");
+  const foreign = (["USD", "JPY"] as const).map((currency) => ({
+    currency,
+    income: sumAmountsByCurrency(periodTransactions.filter(isIncome), currency),
+    expense: sumAmountsByCurrency(periodTransactions.filter(isExpense), currency),
+  })).filter(({ income, expense }) => income !== 0 || expense !== 0);
   const summary = calculateSummary(filteredTransactions, categories);
   const fixedCashFlow = calculateFixedCashFlow(filteredTransactions);
   const expenseCategories = groupByCategory(
@@ -674,6 +683,12 @@ export default function AnalyticsPage() {
           <div className="h-11 w-11" />
         </header>
 
+        <p className="text-sm text-slate-600">下方圖表以台幣交易計算，外幣不換匯、不混加。</p>
+        {foreign.map(({ currency, income, expense }) => (
+          <p key={currency} className="rounded-2xl bg-white px-4 py-2 text-sm text-slate-700">
+            {currency}｜收入 {formatFinanceMoney(income, currency)} · 支出 {formatFinanceMoney(expense, currency)}
+          </p>
+        ))}
         <div className="grid grid-cols-5 rounded-full border border-white/70 bg-white/75 p-1 shadow-sm shadow-slate-200/80 backdrop-blur-xl">
           {periods.map((period) => (
             <button

@@ -8,7 +8,12 @@ import { useCategories } from "../../categories-context";
 import { transactions as fallbackTransactions } from "../../data";
 import { getTransactions } from "../../lib/googleSheets";
 import {
+  FINANCE_CURRENCIES,
+  FINANCE_CURRENCY_LABELS,
+  formatFinanceMoney,
   formatTransactionDate,
+  normalizeFinanceCurrency,
+  type FinanceCurrency,
   getTransactionDisplayName,
   isExpenseTransaction,
   isTransactionInDateRange,
@@ -27,14 +32,6 @@ type DashboardCategory = {
 };
 
 type LoadState = "loading" | "success" | "error";
-
-function formatMoney(value: number) {
-  return new Intl.NumberFormat("zh-TW", {
-    style: "currency",
-    currency: "TWD",
-    maximumFractionDigits: 0,
-  }).format(Math.round(value));
-}
 
 function safeDecodeCategory(category: string) {
   try {
@@ -109,6 +106,8 @@ export default function CategoryDetailPage({
     };
   }, []);
 
+  const [currency, setCurrency] = useState<FinanceCurrency>("TWD");
+  const formatMoney = (value: number) => formatFinanceMoney(value, currency);
   const activeCategory = sourceCategories.find(
     (category) => category.name === categoryName && category.type === "expense",
   );
@@ -116,6 +115,7 @@ export default function CategoryDetailPage({
   const monthExpenseTransactions = sourceTransactions.filter(
     (transaction) =>
       isExpenseTransaction(transaction) &&
+      normalizeFinanceCurrency(transaction.currency) === currency &&
       isTransactionInDateRange(transaction, monthRange),
   );
   const categoryTransactions = monthExpenseTransactions
@@ -188,6 +188,11 @@ export default function CategoryDetailPage({
           </p>
         ) : null}
 
+        <label className="flex items-center gap-2 text-sm text-slate-600">統計幣別
+          <select value={currency} onChange={(event) => setCurrency(normalizeFinanceCurrency(event.target.value))} className="rounded-xl bg-white px-3 py-2">
+            {FINANCE_CURRENCIES.map((code) => <option key={code} value={code}>{FINANCE_CURRENCY_LABELS[code]}</option>)}
+          </select>
+        </label>
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
             { label: "當月總支出", value: formatMoney(totalExpense) },

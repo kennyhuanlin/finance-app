@@ -181,6 +181,8 @@ function calculateSummary(sourceTransactions: Transaction[]) {
   const fixedRows = sourceTransactions.filter(isRecurringExpenseTransaction);
   const income = sumAmountsByCurrency(incomeRows, "TWD");
   const expense = sumAmountsByCurrency(expenseRows, "TWD");
+  const jpyIncome = sumAmountsByCurrency(incomeRows, "JPY");
+  const jpyExpense = sumAmountsByCurrency(expenseRows, "JPY");
   const usdIncome = sumAmountsByCurrency(incomeRows, "USD");
   const usdExpense = sumAmountsByCurrency(expenseRows, "USD");
 
@@ -189,6 +191,10 @@ function calculateSummary(sourceTransactions: Transaction[]) {
     expense,
     balance: income - expense,
     fixedExpense: sumAmountsByCurrency(fixedRows, "TWD"),
+    jpyIncome,
+    jpyExpense,
+    jpyBalance: jpyIncome - jpyExpense,
+    jpyFixedExpense: sumAmountsByCurrency(fixedRows, "JPY"),
     usdIncome,
     usdExpense,
     usdBalance: usdIncome - usdExpense,
@@ -531,9 +537,10 @@ export default function Home() {
         ...category,
         amount: sumAmountsByCurrency(rows, "TWD"),
         usdAmount: sumAmountsByCurrency(rows, "USD"),
+        jpyAmount: sumAmountsByCurrency(rows, "JPY"),
       };
     })
-    .filter((category) => category.amount > 0 || category.usdAmount > 0);
+    .filter((category) => category.amount > 0 || category.usdAmount > 0 || category.jpyAmount > 0);
 
   const totalCategoryExpense = expenseCategories.reduce(
     (sum, item) => sum + item.amount,
@@ -661,7 +668,14 @@ export default function Home() {
                     : item.key === "expense" ? activeSummary.usdExpense
                     : item.key === "balance" ? activeSummary.usdBalance
                     : activeSummary.usdFixedExpense;
-                  return usd !== 0 ? <p className="mt-1 text-xs font-medium text-slate-500">{formatFinanceMoney(usd, "USD")}（另計）</p> : null;
+                  const jpy = item.key === "income" ? activeSummary.jpyIncome
+                    : item.key === "expense" ? activeSummary.jpyExpense
+                    : item.key === "balance" ? activeSummary.jpyBalance
+                    : activeSummary.jpyFixedExpense;
+                  return <>
+                    {usd !== 0 && <p className="mt-1 text-xs font-medium text-slate-500">{formatFinanceMoney(usd, "USD")}（另計）</p>}
+                    {jpy !== 0 && <p className="mt-1 text-xs font-medium text-slate-500">{formatFinanceMoney(jpy, "JPY")}（日圓另計）</p>}
+                  </>;
                 })()}
             </article>
           ))}
@@ -736,6 +750,7 @@ export default function Home() {
                       <span className="text-sm font-semibold text-slate-950">
                         {formatMoney(item.amount)}
                         {item.usdAmount !== 0 ? <span className="mt-1 block text-xs font-normal text-slate-500">{formatFinanceMoney(item.usdAmount, "USD")}（美元另計）</span> : null}
+                        {item.jpyAmount !== 0 ? <span className="mt-1 block text-xs font-normal text-slate-500">{formatFinanceMoney(item.jpyAmount, "JPY")}（日圓另計）</span> : null}
                       </span>
                       <span className="text-lg font-semibold text-slate-300">
                         ›

@@ -1,7 +1,15 @@
-export type FinanceCurrency = "TWD" | "USD";
+export const FINANCE_CURRENCIES = ["TWD", "USD", "JPY"] as const;
+export type FinanceCurrency = (typeof FINANCE_CURRENCIES)[number];
+export const FINANCE_CURRENCY_LABELS = { TWD: "台幣 TWD", USD: "美金 USD", JPY: "日圓 JPY" };
+export const FINANCE_CURRENCY_SYMBOLS = { TWD: "NT$", USD: "US$", JPY: "¥" };
+
+export function isFinanceCurrency(value: unknown): value is FinanceCurrency {
+  return FINANCE_CURRENCIES.some((currency) => value === currency);
+}
 
 export function normalizeFinanceCurrency(value: unknown): FinanceCurrency {
-  return String(value ?? "").toUpperCase() === "USD" ? "USD" : "TWD";
+  const code = String(value ?? "").trim().toUpperCase();
+  return isFinanceCurrency(code) ? code : "TWD";
 }
 
 export function formatFinanceMoney(value: number, currency: FinanceCurrency = "TWD") {

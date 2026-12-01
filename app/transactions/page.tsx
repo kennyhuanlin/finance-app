@@ -7,6 +7,9 @@ import { useCategories } from "../categories-context";
 import { formatCategoryLabel } from "../lib/categories";
 import {
   getTransactionDisplayName,
+  FINANCE_CURRENCIES,
+  FINANCE_CURRENCY_LABELS,
+  FINANCE_CURRENCY_SYMBOLS,
   formatFinanceMoney,
   normalizeFinanceCurrency,
   sumAmountsByCurrency,
@@ -364,6 +367,8 @@ function TransactionsContent() {
         : periodFilteredTransactions;
   // Keep currencies separated: USD amounts must not inflate NT$ totals.
   const incomeTotal = sumAmountsByCurrency(incomeTransactions, "TWD");
+  const incomeJpy = sumAmountsByCurrency(incomeTransactions, "JPY");
+  const expenseJpy = sumAmountsByCurrency(expenseTransactions, "JPY");
   const incomeUsd = sumAmountsByCurrency(incomeTransactions, "USD");
   const expenseTotal = sumAmountsByCurrency(expenseTransactions, "TWD");
   const expenseUsd = sumAmountsByCurrency(expenseTransactions, "USD");
@@ -376,12 +381,12 @@ function TransactionsContent() {
   const periodLabel = formatPeriodFilterLabel(periodFilter);
   const summaryCards =
     typeParam === "income"
-      ? [{ label: "收入", value: incomeTotal, usdValue: incomeUsd, tone: "text-emerald-600" }]
+      ? [{ label: "收入", value: incomeTotal, usdValue: incomeUsd, jpyValue: incomeJpy, tone: "text-emerald-600" }]
       : typeParam === "expense"
-        ? [{ label: "支出", value: expenseTotal, usdValue: expenseUsd, tone: "text-rose-600" }]
+        ? [{ label: "支出", value: expenseTotal, usdValue: expenseUsd, jpyValue: expenseJpy, tone: "text-rose-600" }]
         : [
-            { label: "收入", value: incomeTotal, usdValue: incomeUsd, tone: "text-emerald-600" },
-            { label: "支出", value: expenseTotal, usdValue: expenseUsd, tone: "text-rose-600" },
+            { label: "收入", value: incomeTotal, usdValue: incomeUsd, jpyValue: incomeJpy, tone: "text-emerald-600" },
+            { label: "支出", value: expenseTotal, usdValue: expenseUsd, jpyValue: expenseJpy, tone: "text-rose-600" },
           ];
   const visibleTransactions = filteredTransactions.slice(0, visibleCount);
   const visibleTransactionsCount = visibleTransactions.length;
@@ -519,6 +524,9 @@ function TransactionsContent() {
     if (!editingTransaction || saveInFlight.current) return;
     if (!Number.isFinite(Number(editingTransaction.amount)) || Number(editingTransaction.amount) <= 0) {
       setFormMessage("請輸入大於 0 的有效金額"); return;
+    }
+    if (editingTransaction.currency === "JPY" && !Number.isSafeInteger(Number(editingTransaction.amount))) {
+      setFormMessage("日圓金額請輸入整數"); return;
     }
     if (editingTransaction.type !== "transfer" && (!categoriesReady || !selectedEditingCategory)) {
       setFormMessage("請等待分類載入並選擇有效分類"); return;
@@ -671,6 +679,9 @@ function TransactionsContent() {
                 <p className="mt-1 text-sm font-medium text-slate-500">
                   {formatMoney(card.usdValue, "USD")}（美元另計）
                 </p>
+              ) : null}
+              {card.jpyValue !== 0 ? (
+                <p className="mt-1 text-sm font-medium text-slate-500">{formatMoney(card.jpyValue, "JPY")}（日圓另計）</p>
               ) : null}
             </article>
           ))}
@@ -922,15 +933,14 @@ function TransactionsContent() {
                   onChange={(event) => updateEditingTransaction("currency", event.target.value as FinanceCurrency)}
                   className="h-12 rounded-[20px] bg-slate-50 px-4 text-base font-medium outline-none focus:bg-white focus:ring-2 focus:ring-slate-200"
                 >
-                  <option value="TWD">台幣 TWD</option>
-                  <option value="USD">美金 USD</option>
+                  {FINANCE_CURRENCIES.map((code) => <option key={code} value={code}>{FINANCE_CURRENCY_LABELS[code]}</option>)}
                 </select>
               </label>
 
               <label className="grid gap-2">
                 <span className="text-sm font-medium text-slate-500">金額</span>
                 <div className="flex min-h-20 items-center rounded-[24px] bg-slate-50 px-4">
-                  <span className="text-xl font-semibold text-slate-400">{editingTransaction.currency === "USD" ? "US$" : "NT$"}</span>
+                  <span className="text-xl font-semibold text-slate-400">{FINANCE_CURRENCY_SYMBOLS[editingTransaction.currency]}</span>
                   <input
                     type="text"
                     inputMode="none"
