@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCategories } from "../categories-context";
 import { formatCategoryLabel } from "../lib/categories";
 import { createTransaction, getTransactions } from "../lib/googleSheets";
-import { getTransactionDisplayName } from "../lib/transactions";
+import { FINANCE_CURRENCIES, FINANCE_CURRENCY_LABELS, FINANCE_CURRENCY_SYMBOLS, formatFinanceMoney, getTransactionDisplayName, normalizeFinanceCurrency, type FinanceCurrency } from "../lib/transactions";
 import CalculatorModal from "../ui/calculator-modal";
 
 type EntryType = "收入" | "支出";
@@ -18,17 +18,10 @@ type Entry = {
   type: EntryType;
   category: string;
   amount: number;
+  currency: FinanceCurrency;
   note: string;
   memo?: string;
 };
-
-function formatMoney(value: number) {
-  return new Intl.NumberFormat("zh-TW", {
-    style: "currency",
-    currency: "TWD",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
 
 function today() {
   return new Date().toISOString().slice(0, 10);
@@ -48,6 +41,7 @@ function normalizeEntry(transaction: Record<string, unknown>, index: number): En
         : "支出",
     category: String(transaction.category ?? ""),
     amount: Number(transaction.amount ?? 0),
+    currency: normalizeFinanceCurrency(transaction.currency),
     note: String(transaction.note ?? ""),
     memo:
       transaction.memo === undefined ? undefined : String(transaction.memo),
@@ -95,6 +89,7 @@ export default function AddRecordPage() {
   const [date, setDate] = useState(today);
   const [category, setCategory] = useState("");
   const [necessity, setNecessity] = useState<"必要" | "非必要">("必要");
+  const [currency, setCurrency] = useState<FinanceCurrency>("TWD");
   const [amount, setAmount] = useState("");
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -150,6 +145,7 @@ export default function AddRecordPage() {
   const canSubmit =
     categoriesReady &&
     Number(amount) > 0 &&
+    (currency !== "JPY" || Number.isSafeInteger(Number(amount))) &&
     selectedCategory.trim().length > 0;
 
   function handleTypeChange(type: EntryType) {
@@ -177,6 +173,7 @@ export default function AddRecordPage() {
       necessity: isExpense ? necessity : "",
       category: selectedCategory,
       amount: Number(amount),
+      currency,
       note: note.trim() || selectedCategory,
       sourceType: "manual",
       recurringId: "",
@@ -252,11 +249,20 @@ export default function AddRecordPage() {
               ))}
             </div>
 
+            <label className="mt-5 grid gap-2 text-sm font-medium text-slate-500">
+              幣別
+              <select value={currency} onChange={(event) => setCurrency(normalizeFinanceCurrency(event.target.value))}
+                className="h-11 rounded-2xl bg-slate-50 px-3 text-base text-slate-950">
+                {FINANCE_CURRENCIES.map((code) => <option key={code} value={code}>{FINANCE_CURRENCY_LABELS[code]}</option>)}
+              </select>
+              {currency === "JPY" && <span className="text-xs">日圓請輸入整數，不會換算成台幣。</span>}
+            </label>
+
             <label className="mt-6 block">
               <span className="text-sm font-medium text-slate-500">金額</span>
               <div className="mt-2 flex items-center rounded-[24px] bg-slate-50 px-4 py-4">
                 <span className="mr-2 text-2xl font-semibold text-slate-400">
-                  NT$
+                  {FINANCE_CURRENCY_SYMBOLS[currency]}
                 </span>
                 <input
                   type="text"
@@ -392,7 +398,7 @@ export default function AddRecordPage() {
                     }`}
                   >
                     {isIncome ? "+" : "-"}
-                    {formatMoney(item.amount)}
+                    {formatFinanceMoney(item.amount, item.currency)}
                   </p>
                 </div>
               );

@@ -47,14 +47,17 @@ test('invalid or missing quote never invents a 1:1 TWD value',()=>{
 });
 
 const validRule={id:'fixture-rule', name:'Synthetic expense', category:'Fixture category', type:'支出', amount:125,frequency:'monthly',startDate:'2026-01-31',nextRunDate:'2026-02-28',remainingCount:'',enabled:true};
-test('USD/TWD sums do not mix and legacy rows default to TWD',()=>{
+test('JPY, USD and TWD stay separate and legacy rows default to TWD',()=>{
  assert.equal(normalizeFinanceCurrency(undefined),'TWD');
  assert.equal(normalizeFinanceCurrency('USD'),'USD');
+ assert.equal(normalizeFinanceCurrency(' jpy '),'JPY');
+ assert.match(formatFinanceMoney(1234,'JPY'),/1,234/);
  assert.equal(normalizeFinanceCurrency('EUR'),'TWD');
  assert.ok(formatFinanceMoney(26.25,'USD').includes('26.25'));
- const rows=[{amount:200},{amount:26.25,currency:'USD'},{amount:30,currency:'TWD'}];
+ const rows=[{amount:200},{amount:26.25,currency:'USD'},{amount:30,currency:'TWD'},{amount:1234,currency:'JPY'}];
  assert.equal(sumAmountsByCurrency(rows,'TWD'),230);
  assert.equal(sumAmountsByCurrency(rows,'USD'),26.25);
+ assert.equal(sumAmountsByCurrency(rows,'JPY'),1234);
  const headers=require('../app/lib/googleSheetsServer.ts').sheetHeaders;
  assert.ok(headers.transactions.includes('currency'));
  assert.ok(headers.recurring_rules.includes('currency'));
@@ -131,6 +134,14 @@ test('service-account recurring CRUD and investment GET have no read-side writes
  assert.equal((await route.POST(request('', 'POST',{...validRule,amount:0}),ctx)).status,400);
  assert.equal((await route.POST(request('', 'POST',{...validRule,id:'usd-active',amount:26.25,currency:'USD',enabled:true}),ctx)).status,409);
  assert.equal(fixture.recurring_rules.length,2);
+ const txCtx={params:Promise.resolve({resource:'transactions'})};
+ const yen={id:'fixture-yen',type:'支出',date:'2026-12-01',amount:1234,currency:'JPY'};
+ assert.equal((await route.POST(request('', 'POST',yen),txCtx)).status,201);
+ const yenRow=Object.fromEntries(fixture.transactions[0].map((key,i)=>[key,fixture.transactions[1][i]]));
+ assert.equal(yenRow.currency,'JPY');
+ assert.equal(yenRow.amount,1234);
+ assert.equal((await route.POST(request('', 'POST',{...yen,amount:1.2}),txCtx)).status,400);
+ assert.equal((await route.POST(request('', 'POST',{...validRule,currency:'JPY'}),ctx)).status,400);
  calls=[];
  assert.equal((await route.GET(request(),ctx)).status,200);
  assert.equal((await require('../app/api/google/investments/route.ts').GET(request())).status,200);
