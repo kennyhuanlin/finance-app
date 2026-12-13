@@ -15,6 +15,7 @@ import {
   normalizeFinanceCurrency,
   type FinanceCurrency,
   getTransactionDisplayName,
+  getTransactionNote,
   isExpenseTransaction,
   isTransactionInDateRange,
   normalizeTransaction,
@@ -246,6 +247,9 @@ export default function CategoryDetailPage({
                       {transaction.category}
                       {transaction.account ? ` · ${transaction.account}` : ""}
                     </p>
+                        {getTransactionNote(transaction) && getTransactionNote(transaction) !== getTransactionDisplayName(transaction) && (
+                          <p className="mt-1 break-words text-xs text-slate-500">{getTransactionNote(transaction)}</p>
+                        )}
                   </div>
                 </div>
                 <p className="shrink-0 text-sm font-semibold text-slate-950">

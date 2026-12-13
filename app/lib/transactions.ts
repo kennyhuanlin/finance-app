@@ -32,6 +32,10 @@ export function sumAmountsByCurrency(
 }
 
 export type TransactionDisplayFields = {
+  itemName?: unknown;
+  type?: unknown;
+  sourceType?: unknown;
+  recurringId?: unknown;
   note?: unknown;
   memo?: unknown;
   category?: unknown;
@@ -44,6 +48,7 @@ export type Transaction = {
   type: string;
   category: string;
   categoryId?: string;
+  itemName?: string;
   amount: number;
   currency?: FinanceCurrency;
   note: string;
@@ -58,15 +63,19 @@ export type Transaction = {
 export function getTransactionDisplayName(
   transaction: TransactionDisplayFields,
 ) {
-  const displayName = [
-    transaction.note,
-    transaction.memo,
-    transaction.category,
-  ]
-    .map((value) => String(value ?? "").trim())
-    .find(Boolean);
+  const customName = String(transaction.itemName ?? "").trim();
+  if (customName) return customName;
+  // Older automatic entries used the note as their generated rule label.
+  if (transaction.sourceType === "recurring" || transaction.recurringId) {
+    const legacyLabel = getTransactionNote(transaction);
+    if (legacyLabel) return legacyLabel;
+  }
+  return String(transaction.category ?? "").trim() ||
+    (transaction.type === "transfer" ? "轉帳" : "未分類");
+}
 
-  return displayName ?? "未分類";
+export function getTransactionNote(transaction: TransactionDisplayFields) {
+  return String(transaction.note ?? "").trim() || String(transaction.memo ?? "").trim();
 }
 
 export function parseTransactionDate(value: string) {
@@ -145,6 +154,7 @@ export function normalizeTransaction(
         : String(transaction.categoryId),
     amount: Number(transaction.amount ?? 0),
     currency: normalizeFinanceCurrency(transaction.currency),
+    itemName: String(transaction.itemName ?? ""),
     note: String(transaction.note ?? ""),
     memo:
       transaction.memo === undefined ? undefined : String(transaction.memo),

@@ -7,6 +7,7 @@ import { useCategories } from "../categories-context";
 import { formatCategoryLabel } from "../lib/categories";
 import {
   getTransactionDisplayName,
+  getTransactionNote,
   FINANCE_CURRENCIES,
   FINANCE_CURRENCY_LABELS,
   FINANCE_CURRENCY_SYMBOLS,
@@ -31,6 +32,7 @@ type Transaction = {
   categoryId?: string;
   amount: number;
   currency: FinanceCurrency;
+  itemName?: string;
   note: string;
   memo?: string;
   sourceType: string;
@@ -195,6 +197,7 @@ function normalizeTransaction(
         : String(transaction.categoryId),
     amount: Number(transaction.amount ?? 0),
     currency: normalizeFinanceCurrency(transaction.currency),
+    itemName: String(transaction.itemName ?? "").trim() || undefined,
     note: String(transaction.note ?? ""),
     memo:
       transaction.memo === undefined ? undefined : String(transaction.memo),
@@ -490,6 +493,7 @@ function TransactionsContent() {
           ...current,
           type: nextType,
           category: nextCategory,
+          itemName: current.itemName === current.category ? undefined : current.itemName,
           categoryId:
             nextType === "transfer"
               ? undefined
@@ -510,6 +514,7 @@ function TransactionsContent() {
         return {
           ...current,
           category: nextCategory,
+          itemName: current.itemName === current.category ? undefined : current.itemName,
           categoryId: categories.find((item) => item.name === nextCategory)?.id,
         };
       }
@@ -550,7 +555,8 @@ function TransactionsContent() {
           : selectedEditingCategory?.id,
       id: editingTransaction.id || `tx-${Date.now()}`,
       createdAt: editingTransaction.createdAt || new Date().toISOString(),
-      note: editingTransaction.note.trim() || editingTransaction.category,
+      itemName: editingTransaction.itemName?.trim() || (editingTransaction.type === "transfer" ? "轉帳" : selectedEditingCategory?.name ?? ""),
+      note: editingTransaction.note.trim(),
       amount: Number(editingTransaction.amount),
       expenseType: "",
       nature: "",
@@ -573,6 +579,7 @@ function TransactionsContent() {
         categoryId: nextTransaction.categoryId ?? "",
         amount: Number(nextTransaction.amount),
         currency: nextTransaction.currency,
+        itemName: nextTransaction.itemName,
         note: nextTransaction.note,
         sourceType: nextTransaction.sourceType,
         recurringId: nextTransaction.recurringId ?? "",
@@ -751,6 +758,9 @@ function TransactionsContent() {
                           {formatDate(item.date)} · {categoryName} ·{" "}
                           {item.nature} · {item.necessity}
                         </p>
+                        {getTransactionNote(item) && getTransactionNote(item) !== getTransactionDisplayName(item) && (
+                          <p className="mt-1 break-words text-xs text-slate-500">{getTransactionNote(item)}</p>
+                        )}
                       </div>
                     </div>
                     <p
@@ -952,6 +962,17 @@ function TransactionsContent() {
                     className="min-w-0 flex-1 cursor-pointer bg-transparent text-right text-4xl font-semibold tracking-normal text-slate-950 outline-none placeholder:text-slate-300"
                   />
                 </div>
+              </label>
+
+              <label className="grid gap-2">
+                <span className="text-sm font-medium text-slate-500">項目名稱</span>
+                <input
+                  value={editingTransaction.itemName ?? selectedEditingCategory?.name ?? (editingTransaction.type === "transfer" ? "轉帳" : "")}
+                  onChange={(event) => updateEditingTransaction("itemName", event.target.value)}
+                  onBlur={() => { if (!editingTransaction.itemName?.trim()) updateEditingTransaction("itemName", undefined); }}
+                  placeholder={selectedEditingCategory?.name || "預設為分類名稱"}
+                  className="h-12 rounded-[20px] bg-slate-50 px-4 text-base font-medium outline-none focus:bg-white focus:ring-2 focus:ring-slate-200"
+                />
               </label>
 
               <label className="grid gap-2">

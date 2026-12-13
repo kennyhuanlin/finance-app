@@ -79,6 +79,22 @@ function doPost(event) {
       lock = LockService.getScriptLock();
       if (!lock.tryLock(1000)) throw new Error("Another write is in progress");
     }
+    if (payload.sheet === "transactions" && (action === "create" || action === "update") &&
+        Object.prototype.hasOwnProperty.call(payload, "itemName")) {
+      // Keep user-entered names and notes as literal text.
+      for (const field of ["itemName", "note"]) {
+        if (typeof payload[field] === "string" && payload[field].startsWith("=")) {
+          payload[field] = "\u0027" + payload[field];
+        }
+      }
+      const width = sheet.getLastColumn();
+      if (width < 1) throw new Error("Missing transaction headers");
+      const headers = sheet.getRange(1, 1, 1, width).getValues()[0];
+      if (!headers.some((header) => String(header).trim() === "itemName")) {
+        if (width >= sheet.getMaxColumns()) sheet.insertColumnAfter(width);
+        sheet.getRange(1, width + 1).setValue("itemName");
+      }
+    }
     const table = readTable(sheet);
 
     if (action === "read") return jsonOutput(table.rows);
