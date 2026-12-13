@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCategories } from "../categories-context";
 import { formatCategoryLabel } from "../lib/categories";
 import { createTransaction, getTransactions } from "../lib/googleSheets";
-import { FINANCE_CURRENCIES, FINANCE_CURRENCY_LABELS, FINANCE_CURRENCY_SYMBOLS, formatFinanceMoney, getTransactionDisplayName, normalizeFinanceCurrency, type FinanceCurrency } from "../lib/transactions";
+import { FINANCE_CURRENCIES, FINANCE_CURRENCY_LABELS, FINANCE_CURRENCY_SYMBOLS, formatFinanceMoney, getTransactionDisplayName, getTransactionNote, normalizeFinanceCurrency, type FinanceCurrency } from "../lib/transactions";
 import CalculatorModal from "../ui/calculator-modal";
 
 type EntryType = "收入" | "支出";
@@ -19,7 +19,10 @@ type Entry = {
   category: string;
   amount: number;
   currency: FinanceCurrency;
+  itemName?: string;
   note: string;
+  sourceType?: string;
+  recurringId?: string;
   memo?: string;
 };
 
@@ -42,6 +45,9 @@ function normalizeEntry(transaction: Record<string, unknown>, index: number): En
     category: String(transaction.category ?? ""),
     amount: Number(transaction.amount ?? 0),
     currency: normalizeFinanceCurrency(transaction.currency),
+    itemName: String(transaction.itemName ?? ""),
+    sourceType: String(transaction.sourceType ?? ""),
+    recurringId: String(transaction.recurringId ?? ""),
     note: String(transaction.note ?? ""),
     memo:
       transaction.memo === undefined ? undefined : String(transaction.memo),
@@ -93,6 +99,7 @@ export default function AddRecordPage() {
   const [amount, setAmount] = useState("");
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [note, setNote] = useState("");
+  const [itemName, setItemName] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -174,7 +181,8 @@ export default function AddRecordPage() {
       category: selectedCategory,
       amount: Number(amount),
       currency,
-      note: note.trim() || selectedCategory,
+      itemName: itemName?.trim() || selectedCategory,
+      note: note.trim(),
       sourceType: "manual",
       recurringId: "",
     };
@@ -187,6 +195,7 @@ export default function AddRecordPage() {
       await fetchRecentEntries();
       setAmount("");
       setNote("");
+      setItemName(null);
       setStatusMessage("新增成功");
       router.push("/");
     } catch {
@@ -344,6 +353,16 @@ export default function AddRecordPage() {
             ) : null}
 
             <label className="grid gap-2">
+              <span className="text-sm font-medium text-slate-500">項目名稱</span>
+              <input
+                value={itemName ?? selectedCategory}
+                onChange={(event) => setItemName(event.target.value)}
+                onBlur={() => { if (!itemName?.trim()) setItemName(null); }}
+                placeholder={selectedCategory || "預設為分類名稱"}
+                className="h-12 rounded-[20px] bg-slate-50 px-4 text-base font-medium outline-none focus:bg-white focus:ring-2 focus:ring-slate-200"
+              />
+            </label>
+            <label className="grid gap-2">
               <span className="text-sm font-medium text-slate-500">備註</span>
               <input
                 value={note}
@@ -391,6 +410,9 @@ export default function AddRecordPage() {
                     <p className="mt-1 truncate text-xs font-medium text-slate-400">
                       {item.date} · {item.category}
                     </p>
+                    {getTransactionNote(item) && getTransactionNote(item) !== getTransactionDisplayName(item) && (
+                      <p className="mt-1 break-words text-xs text-slate-500">{getTransactionNote(item)}</p>
+                    )}
                   </div>
                   <p
                     className={`shrink-0 text-sm font-semibold ${

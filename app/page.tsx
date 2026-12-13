@@ -15,6 +15,7 @@ import {
   normalizeFinanceCurrency,
   sumAmountsByCurrency,
   getTransactionDisplayName,
+  getTransactionNote,
   isExpenseTransaction,
   isIncomeTransaction,
   isRecurringExpenseTransaction,
@@ -809,6 +810,9 @@ export default function Home() {
                         <p className="mt-1 truncate text-xs font-medium text-slate-400">
                           {formatTransactionDate(item.date)} · {item.category}
                         </p>
+                        {getTransactionNote(item) && getTransactionNote(item) !== getTransactionDisplayName(item) && (
+                          <p className="mt-1 break-words text-xs text-slate-500">{getTransactionNote(item)}</p>
+                        )}
                       </div>
                     </div>
                     <p

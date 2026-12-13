@@ -10,7 +10,7 @@ export const sheetHeaders = {
   transactions: [
     "id", "date", "type", "category", "amount", "note", "createdAt",
     "updatedAt", "expenseType", "necessity", "categoryId", "sourceType",
-    "recurringId", "currency",
+    "recurringId", "currency", "itemName",
   ],
   categories: [
     "id", "name", "type", "color", "icon", "sortOrder", "isActive",

@@ -178,7 +178,7 @@ function scriptFixture(patch={}) {
  const txHeaders=['id','date','type','category','amount','note','sourceType','recurringId','currency'];
  const record={...validRule,startDate:'2026-01-31',nextRunDate:'2026-01-31',remainingCount:'2',...patch};
  const rows={recurring_rules:[ruleHeaders,ruleHeaders.map(h=>record[h]??'')],transactions:[txHeaders]};let writes=0,released=0;
- const sheet=name=>({getDataRange:()=>({getValues:()=>rows[name].map(row=>[...row])}),appendRow:row=>{writes++;rows[name].push(row);},getRange:(row,col,_height,width=1)=>({
+ const sheet=name=>({getLastColumn:()=>rows[name][0].length,getMaxColumns:()=>26,getDataRange:()=>({getValues:()=>rows[name].map(row=>[...row])}),appendRow:row=>{writes++;rows[name].push(row);},getRange:(row,col,_height,width=1)=>({
  getValues:()=>[rows[name][row-1].slice(col-1,col-1+width)],getFormulas:()=>[Array(width).fill("")],
  setValues:values=>{writes++;rows[name][row-1].splice(col-1,width,...values[0]);},
  setValue:value=>{writes++;rows[name][row-1][col-1]=value;}})});
@@ -302,4 +302,24 @@ test('Apps Script token API read is side-effect free and shares scheduler lock',
  assert.ok(JSON.parse(f.context.doGet()).error);
  assert.equal(post({sheet:'recurring_rules',action:'update',token:validToken,id:'fixture-rule',enabled:false}).ok,true);assert.equal(locks,1);
  f.context.recurringTransactions();assert.equal(locks,2);assert.equal(f.rows.transactions.length,1);
+});
+
+test('Apps Script transaction writes add only the missing name column and preserve notes',()=>{
+ const f=scriptFixture();const token='fixture-token-012345678901234567890';
+ f.context.PropertiesService={getScriptProperties:()=>({getProperty:()=>token})};
+ f.context.ContentService={MimeType:{JSON:'JSON'},createTextOutput:text=>({setMimeType:()=>text})};
+ vm.runInContext(fs.readFileSync('apps-script/sheetsApi.js','utf8'),f.context);
+ const post=body=>JSON.parse(f.context.doPost({postData:{contents:JSON.stringify({sheet:'transactions',token,...body})}}));
+ const oldHeaders=[...f.rows.transactions[0]];
+ assert.equal(post({action:'create',id:'legacy',category:'水電瓦斯',note:'舊備註'}).ok,true);
+ const oldRow=[...f.rows.transactions[1]];
+ assert.equal(post({action:'create',id:'new',category:'水電瓦斯',itemName:'瓦斯帳單',note:'新備註'}).ok,true);
+ assert.deepEqual(f.rows.transactions[0],[...oldHeaders,'itemName']);
+ assert.deepEqual(Array.from(f.rows.transactions[1]),oldRow);
+ assert.equal(post({action:'update',id:'new',itemName:'水電帳單'}).ok,true);
+ const [legacy,saved]=post({action:'read'});
+ assert.equal(legacy.note,'舊備註');
+ assert.equal(saved.itemName,'水電帳單');
+ assert.equal(saved.note,'新備註');
+ assert.equal(f.rows.transactions[0].filter(x=>x==='itemName').length,1);
 });

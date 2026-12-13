@@ -1,4 +1,4 @@
-import { parseTransactionDate } from "./transactions";
+import { getTransactionDisplayName, parseTransactionDate } from "./transactions";
 
 export type ExpenseView = "amortized" | "actual";
 
@@ -10,6 +10,7 @@ type AmortizableTransaction = {
   type: string;
   amount: number;
   note?: string;
+  itemName?: string;
   category?: string;
   recurringId?: string | null;
   createdAt?: string;
@@ -72,7 +73,7 @@ export function amortizePeriodicTransactions<T extends AmortizableTransaction>(
     }
 
     const share = Math.round((transaction.amount / period.months) * 100) / 100;
-    const baseName = String(transaction.note || transaction.category || "").trim();
+    const baseName = getTransactionDisplayName(transaction);
     let allocated = 0;
     for (let index = 1; index <= period.months; index += 1) {
       const amount =
@@ -88,7 +89,7 @@ export function amortizePeriodicTransactions<T extends AmortizableTransaction>(
         date,
         createdAt: date,
         amount,
-        note: `${baseName}（${period.label} ${index}/${period.months}）`,
+        itemName: `${baseName}（${period.label} ${index}/${period.months}）`,
         amortizedFrom: transaction.id,
       });
     }

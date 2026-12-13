@@ -32,8 +32,8 @@ test('yearly parking prepayment becomes 12 monthly shares starting the next mont
   assert.ok(out.every((t) => t.amount === 3600));
   assert.ok(out.every((t) => t.category === '汽車交通' && t.categoryId === 'transport' && t.currency === 'TWD'));
   assert.ok(out.every((t) => t.sourceType === 'recurring' && t.amortizedFrom === '白金車位'));
-  assert.equal(out[0].note, '白金車位（年付月化 1/12）');
-  assert.equal(out[11].note, '白金車位（年付月化 12/12）');
+  assert.equal(out[0].itemName, '白金車位（年付月化 1/12）');
+  assert.equal(out[11].itemName, '白金車位（年付月化 12/12）');
   assert.equal(new Set(out.map((t) => t.id)).size, 12, 'virtual ids are unique');
 });
 
@@ -49,7 +49,7 @@ test('shares always add back to the paid amount', () => {
   assert.deepEqual(quarter.map((t) => [t.date, t.amount]), [
     ['2027-01-01', 333.33], ['2027-02-01', 333.33], ['2027-03-01', 333.34],
   ]);
-  assert.equal(quarter[0].note, '季繳（季付月化 1/3）');
+  assert.equal(quarter[0].itemName, '季繳（季付月化 1/3）');
 });
 
 test('monthly, manual, unknown-rule, income and invalid rows are left untouched', () => {
@@ -78,4 +78,17 @@ test('shares after the as-of date are not counted yet', () => {
 test('no rules means actual payments are returned as-is', () => {
   const rows = [tx('白金車位', '2026-10-27', 43200, { recurringId: 'parking' })];
   assert.deepEqual(amortizePeriodicTransactions(rows, []), rows);
+});
+
+test('transaction name falls back to its category, never to a manual note', () => {
+  const { getTransactionDisplayName, getTransactionNote, normalizeTransaction } = require('../app/lib/transactions');
+  const raw = { category: '水電瓦斯', note: '2026/9、10水電瓦斯', type: '支出', sourceType: 'manual' };
+  const oldEntry = normalizeTransaction(raw, 0);
+  assert.equal(getTransactionDisplayName(oldEntry), '水電瓦斯');
+  assert.equal(getTransactionNote(oldEntry), raw.note);
+  const entry = normalizeTransaction({ ...raw, itemName: ' 自訂名稱 ' }, 0);
+  assert.equal(getTransactionDisplayName(entry), '自訂名稱');
+  assert.equal(getTransactionNote(entry), raw.note);
+  assert.equal(getTransactionDisplayName({ type: 'transfer', note: '私人說明' }), '轉帳');
+  assert.equal(getTransactionDisplayName({ ...raw, sourceType: 'recurring' }), raw.note);
 });
